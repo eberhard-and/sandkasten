@@ -65,6 +65,17 @@ done < "$SOURCES_FILE"
 
 (( ${#SOURCES} > 0 )) || fail "keine gültigen Verzeichnisse in $SOURCES_FILE"
 
+FILTER_OPT=()
+if [[ -n "$MAX_FILE_SIZE" ]]; then
+    FILTER_OPT+=("--max-size=$MAX_FILE_SIZE")
+    log "Maximale Dateigröße: $MAX_FILE_SIZE"
+fi
+if [[ -n "$EXCLUDE_FILE" ]]; then
+    [[ -f "$EXCLUDE_FILE" && -r "$EXCLUDE_FILE" ]] || fail "Ausschlussdatei $EXCLUDE_FILE nicht lesbar"
+    FILTER_OPT+=("--exclude-from=$EXCLUDE_FILE")
+    log "Ausschlussdatei: $EXCLUDE_FILE"
+fi
+
 # Passwort aus Keychain
 PASSWORD=$(security find-generic-password -a "$KEYCHAIN_ACCOUNT" -s "$KEYCHAIN_SERVICE" -w 2>/dev/null)
 [[ -n "$PASSWORD" ]] || fail "Passwort nicht in Keychain gefunden"
@@ -89,7 +100,7 @@ LINK_OPT=()
 [[ -d "$LATEST" ]] && LINK_OPT=(--link-dest="${LATEST:A}")
 
 # -R: vollständigen Pfad übernehmen (verhindert Kollisionen gleichnamiger Verzeichnisse)
-STATS=$(rsync -aR --stats "${LINK_OPT[@]}" "${SOURCES[@]}" "$DEST/" 2>"$ERR_TMP")
+STATS=$(rsync -aR --stats "${FILTER_OPT[@]}" "${LINK_OPT[@]}" "${SOURCES[@]}" "$DEST/" 2>"$ERR_TMP")
 RSYNC_RC=$?
 if (( RSYNC_RC == 0 )); then
     ln -sfn "${DEST:t}" "$LATEST"

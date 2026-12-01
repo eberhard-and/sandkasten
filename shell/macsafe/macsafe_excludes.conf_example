@@ -1,0 +1,19 @@
+# Beispiel für rsync-Ausschlüsse: in eine eigene Datei kopieren und deren
+# absoluten Pfad in vars.sh als EXCLUDE_FILE eintragen.
+# Ein Muster pro Zeile; Zeilen, die mit # oder ; beginnen, sind Kommentare.
+#
+# Verzeichnisse mit diesem Namen an beliebiger Stelle ausschließen:
+# Cache/
+# Caches/
+# node_modules/
+#
+# Verzeichnisse mit Leerzeichen benötigen keine Anführungszeichen:
+# Meine Caches/
+#
+# Ein bestimmtes Verzeichnis über seinen absoluten Pfad ausschließen.
+# Wegen rsync -R beginnt der übertragene Pfad an der Dateisystemwurzel;
+# den tatsächlichen Benutzernamen einsetzen. ~ und $HOME werden nicht expandiert:
+# /Users/benutzer/work/projekt/cache/
+#
+# Das abschließende / beschränkt das Muster auf Verzeichnisse.
+
