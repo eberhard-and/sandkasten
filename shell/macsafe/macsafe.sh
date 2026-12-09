@@ -99,6 +99,22 @@ mkdir -p "$SNAP_ROOT"
 LINK_OPT=()
 [[ -d "$LATEST" ]] && LINK_OPT=(--link-dest="${LATEST:A}")
 
+SOFT_LIMIT=$(ulimit -Sn)
+HARD_LIMIT=$(ulimit -Hn)
+if [[ "$SOFT_LIMIT" == <-> ]] && (( SOFT_LIMIT < 4096 )); then
+    TARGET_LIMIT=4096
+    if [[ "$HARD_LIMIT" == <-> ]] && (( HARD_LIMIT < TARGET_LIMIT )); then
+        TARGET_LIMIT=$HARD_LIMIT
+    fi
+    if (( TARGET_LIMIT > SOFT_LIMIT )); then
+        if ! ulimit -Sn "$TARGET_LIMIT" 2>"$ERR_TMP"; then
+            log "WARNUNG: Dateilimit konnte nicht auf $TARGET_LIMIT erhöht werden: $(<"$ERR_TMP")"
+        fi
+    fi
+    if (( TARGET_LIMIT < 4096 )); then
+        log "WARNUNG: Hard-Limit begrenzt das Dateilimit auf $TARGET_LIMIT statt 4096"
+    fi
+fi
 # -R: vollständigen Pfad übernehmen (verhindert Kollisionen gleichnamiger Verzeichnisse)
 STATS=$(rsync -aR --stats "${FILTER_OPT[@]}" "${LINK_OPT[@]}" "${SOURCES[@]}" "$DEST/" 2>"$ERR_TMP")
 RSYNC_RC=$?
