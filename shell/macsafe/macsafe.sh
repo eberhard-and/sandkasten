@@ -9,7 +9,7 @@
 #
 # Hinweis: Für den kurzen Moment, in dem das Passwort in der Keychain abgelegt wird,
 # ist es in der Prozessliste sichtbar.
-
+# Version 1.1, 2026-12-09 fixed: Too many open files
 
 source "${0:A:h}/vars.sh" || { echo "Fehler: vars.sh nicht gefunden" >&2; exit 1; }
 setopt extended_glob

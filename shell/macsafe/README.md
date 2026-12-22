@@ -94,3 +94,11 @@ deleted.
 To restore data, browse the desired timestamped snapshot in the mounted image
 and copy the required files or directories to the destination. Each snapshot
 contains the source directory paths described above.
+
+## Release Notes
+
+- Version 1.2, 2026-12-09 fixed: Too many open files
+- Version 1.1, 2026 Nov: 
+  - configure maximum file size
+  - configure directory exclusions
+- Version 1.0, 2026 Nov: Initial release
