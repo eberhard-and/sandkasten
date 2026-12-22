@@ -11,8 +11,30 @@
 # ist es in der Prozessliste sichtbar.
 # Version 1.1, 2026-12-09 fixed: Too many open files
 
-source "${0:A:h}/vars.sh" || { echo "Fehler: vars.sh nicht gefunden" >&2; exit 1; }
+MACSAFE_DIR="${0:A:h}"
+source "$MACSAFE_DIR/vars.sh" || { echo "Fehler: vars.sh nicht gefunden" >&2; exit 1; }
 setopt extended_glob
+PROFILE=""
+
+if (( ${#PROFILES} > 0 )); then
+    source "${0:A:h}/profiles.sh" || exit 1
+    macsafe_validate_profiles || exit 1
+    if (( $# == 0 )); then
+        overall_rc=0
+        for profile in "${PROFILES[@]}"; do
+            zsh "$0" --profile "$profile" || overall_rc=1
+        done
+        exit $overall_rc
+    fi
+    if (( $# != 2 )) || [[ "$1" != "--profile" ]]; then
+        print -u2 -- "Aufruf: $0 [--profile NAME]"
+        exit 1
+    fi
+    macsafe_select_profile "$2" || exit 1
+elif (( $# != 0 )); then
+    print -u2 -- "Fehler: keine Profile konfiguriert; Aufruf: $0"
+    exit 1
+fi
 
 mkdir -p "${LOG_FILE:h}"
 ERR_TMP=$(mktemp -t macsafe) || exit 1
@@ -20,12 +42,12 @@ trap 'rm -f "$ERR_TMP"' EXIT
 
 # Zeile mit Zeitstempel ins Log und auf die Konsole schreiben
 log() {
-    local line="$(date '+%Y-%m-%d %H:%M:%S') $*"
+    local line="$(date '+%Y-%m-%d %H:%M:%S') ${PROFILE:+[$PROFILE] }$*"
     print -r -- "$line"
     print -r -- "$line" >> "$LOG_FILE"
 }
 log_error() {
-    local line="$(date '+%Y-%m-%d %H:%M:%S') FEHLER: $*"
+    local line="$(date '+%Y-%m-%d %H:%M:%S') ${PROFILE:+[$PROFILE] }FEHLER: $*"
     print -r -- "$line" >&2
     print -r -- "$line" >> "$LOG_FILE"
 }
@@ -80,13 +102,26 @@ fi
 PASSWORD=$(security find-generic-password -a "$KEYCHAIN_ACCOUNT" -s "$KEYCHAIN_SERVICE" -w 2>/dev/null)
 [[ -n "$PASSWORD" ]] || fail "Passwort nicht in Keychain gefunden"
 
-# Mounten (falls nicht bereits gemountet)
+# Profile dürfen kein bereits belegtes Volume versehentlich als Ziel verwenden.
+if [[ -n "$PROFILE" && ( -e "$MOUNT_POINT" || -L "$MOUNT_POINT" ) ]]; then
+    unset PASSWORD
+    fail "Mountpunkt $MOUNT_POINT ist bereits belegt; Image zuerst aushängen"
+fi
+
+# Mounten (im bisherigen Einzel-Image-Modus auch bereits eingehängt zulassen)
 if [[ ! -d "$MOUNT_POINT" ]]; then
-    printf '%s' "$PASSWORD" | hdiutil attach "$VAULT_PATH" -stdinpass -nobrowse >/dev/null 2>"$ERR_TMP"
+    if [[ -n "$PROFILE" ]]; then
+        printf '%s' "$PASSWORD" | hdiutil attach "$VAULT_PATH" -stdinpass -nobrowse -mountpoint "$MOUNT_POINT" >/dev/null 2>"$ERR_TMP"
+    else
+        printf '%s' "$PASSWORD" | hdiutil attach "$VAULT_PATH" -stdinpass -nobrowse >/dev/null 2>"$ERR_TMP"
+    fi
+    ATTACH_RC=$?
+else
+    ATTACH_RC=0
 fi
 unset PASSWORD
 
-if [[ ! -d "$MOUNT_POINT" ]]; then
+if (( ATTACH_RC != 0 )) || [[ ! -d "$MOUNT_POINT" ]]; then
     log_error_output
     fail "Mount von $VAULT_PATH fehlgeschlagen"
 fi
@@ -142,6 +177,7 @@ fi
 if ! hdiutil detach "$MOUNT_POINT" >/dev/null 2>"$ERR_TMP"; then
     log_error_output
     log_error "Detach von $MOUNT_POINT fehlgeschlagen"
+    RC=1
 fi
 
 if (( RC == 0 )); then

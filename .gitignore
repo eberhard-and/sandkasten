@@ -2,3 +2,4 @@
 /.idea/*
 /sandkasten.iml
 shell/macsafe/macsafe_sources.conf
+shell/macsafe/macsafe_sources_*.conf

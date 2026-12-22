@@ -1,7 +1,21 @@
 #!/bin/zsh
 # Einmalige Einrichtung: verschlüsseltes Image anlegen und Passwort in der Keychain ablegen.
 
-source "${0:A:h}/vars.sh" || { echo "Fehler: vars.sh nicht gefunden" >&2; exit 1; }
+MACSAFE_DIR="${0:A:h}"
+source "$MACSAFE_DIR/vars.sh" || { echo "Fehler: vars.sh nicht gefunden" >&2; exit 1; }
+
+if (( ${#PROFILES} > 0 )); then
+    source "${0:A:h}/profiles.sh" || exit 1
+    macsafe_validate_profiles || exit 1
+    if (( $# != 2 )) || [[ "$1" != "--profile" ]]; then
+        print -u2 -- "Aufruf: $0 --profile NAME"
+        exit 1
+    fi
+    macsafe_select_profile "$2" || exit 1
+elif (( $# != 0 )); then
+    print -u2 -- "Fehler: keine Profile konfiguriert; Aufruf: $0"
+    exit 1
+fi
 
 if [[ -e "$VAULT_PATH" ]]; then
     echo "Fehler: $VAULT_PATH existiert bereits" >&2
@@ -17,7 +31,7 @@ fi
 unset PASSWORD2
 
 # Backup-Verzeichnis anlegen
-mkdir -p "$BACKUP_DIR"
+mkdir -p "${VAULT_PATH:h}" || exit 1
 
 # Image anlegen (Passwort über stdin, nicht über die Kommandozeile)
 printf '%s' "$PASSWORD" | hdiutil create -size "$VAULT_SIZE" -type SPARSE -fs APFS \
